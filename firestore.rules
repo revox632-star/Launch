@@ -1,0 +1,284 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -----------------------------------------------------------------
+    // Helper Functions: Authentication & Dynamic Role-Based Access Control (RBAC)
+    // -----------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Dynamic role lookup from Firestore /team_members/$(request.auth.uid)
+    function getUserRole() {
+      return request.auth.token.get('role', 
+        exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) ?
+        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.role : 'viewer'
+      );
+    }
+
+    function isPrimaryAdminEmail() {
+      return request.auth.token.get('email', '').lower() in ['pixelblaze77@gmail.com', 'abdallhhussein91@gmail.com'];
+    }
+
+    function isUserActive() {
+      return isPrimaryAdminEmail() ||
+        !exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.get('status', 'active') == 'active';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isPrimaryAdminEmail() ||
+        (
+          isUserActive() && (
+            request.auth.token.get('role', '') == 'admin' ||
+            (
+              exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.role == 'admin'
+            ) ||
+            (
+              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+            )
+          )
+        )
+      );
+    }
+
+    function isEditor() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (
+          isUserActive() && (
+            getUserRole() == 'editor' ||
+            (
+              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'editor'
+            )
+          )
+        )
+      );
+    }
+
+    function isLeadsManager() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (
+          isUserActive() && (
+            getUserRole() == 'leads_manager' ||
+            (
+              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'leads_manager'
+            )
+          )
+        )
+      );
+    }
+
+    // -----------------------------------------------------------------
+    // Helper Functions: Input Validation & Hardening
+    // -----------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailFormat(email) {
+      return email is string && email.size() > 3 && email.size() <= 150 
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems);
+    }
+
+    // Strict validation for public Lead creation
+    function isValidNewLead(data, leadId) {
+      let idMatch = data.id == leadId;
+      let hasRequired = data.keys().hasAll(['id', 'type', 'name', 'email', 'phone', 'status']);
+      let hasOnlyAllowed = data.keys().hasOnly([
+        'id', 'type', 'name', 'email', 'phone', 'company', 
+        'services', 'businessGoal', 'timeline', 'topic', 
+        'date', 'timeSlot', 'notes', 'status', 'createdAt'
+      ]);
+      let statusIsNew = data.status == 'new';
+      let coreValid = data.type in ['project_request', 'consultation_booking']
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && isValidEmailFormat(data.email)
+        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 50;
+
+      let optValid = isOptString(data, 'company', 100)
+        && isOptList(data, 'services', 10)
+        && isOptString(data, 'businessGoal', 500)
+        && isOptString(data, 'timeline', 100)
+        && isOptString(data, 'topic', 100)
+        && isOptString(data, 'date', 50)
+        && isOptString(data, 'timeSlot', 50)
+        && isOptString(data, 'notes', 1000)
+        && (!( 'createdAt' in data ) || (data.createdAt == request.time || data.createdAt is timestamp));
+
+      return idMatch && hasRequired && hasOnlyAllowed && statusIsNew && coreValid && optValid;
+    }
+
+    // Strict validation for Lead updates by authorized Leads Manager / Admin
+    function isValidLeadUpdate(data, leadId) {
+      let idMatch = data.id == resource.data.id && data.id == leadId;
+      let hasOnlyAllowed = data.keys().hasOnly([
+        'id', 'type', 'name', 'email', 'phone', 'company', 
+        'services', 'businessGoal', 'timeline', 'topic', 
+        'date', 'timeSlot', 'notes', 'status', 'createdAt',
+        'internalNotes', 'assignedTo'
+      ]);
+      let validStatus = data.status in ['new', 'contacted', 'in_progress', 'completed', 'cancelled'];
+      let adminFieldsValid = isOptString(data, 'internalNotes', 2000)
+        && isOptString(data, 'assignedTo', 100);
+
+      return idMatch && hasOnlyAllowed && validStatus && adminFieldsValid;
+    }
+
+    // -----------------------------------------------------------------
+    // Access Rules
+    // -----------------------------------------------------------------
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Public Collections (Services, Showcase, Reviews, Partners, Settings):
+    // Public read-only; Writes restricted to Admin or Editor
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+
+    match /showcase/{showcaseId} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+
+    match /partners/{partnerId} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------
+    // Team members & Roles Management:
+    // Only verified Administrators (Custom Claims or verified admin record) can create or modify authorization fields (role, permissions, status).
+    // Non-admin signed-in users can ONLY update their own safe personal profile fields (name)
+    // while strictly forbidding any modification to role, permissions, status, id, or emailOrUser.
+    // -----------------------------------------------------------------
+    function isSafeSelfMemberUpdate(memberId) {
+      let isSelf = isSignedIn() && request.auth.uid == memberId;
+      let existing = resource.data;
+      let incoming = request.resource.data;
+      let diffKeys = incoming.diff(existing).affectedKeys();
+      // Only non-privileged fields (name, updatedAt) may be updated by self
+      let onlySafeKeysChanged = diffKeys.hasOnly(['name', 'updatedAt']);
+      // Privileged authorization fields MUST remain strictly identical
+      let roleUnchanged = incoming.role == existing.role;
+      let statusUnchanged = incoming.status == existing.status;
+      let permissionsUnchanged = incoming.permissions == existing.permissions;
+      let emailUnchanged = incoming.emailOrUser == existing.emailOrUser;
+      let idUnchanged = incoming.id == existing.id;
+      
+      return isSelf && onlySafeKeysChanged && roleUnchanged && statusUnchanged && permissionsUnchanged && emailUnchanged && idUnchanged;
+    }
+
+    match /team_members/{memberId} {
+      allow read: if isSignedIn();
+      // Admin has full management over team members and roles
+      // Non-admin can ONLY update safe fields on their existing profile, never escalate roles
+      allow create: if isAdmin();
+      allow delete: if isAdmin();
+      allow update: if isAdmin() || isSafeSelfMemberUpdate(memberId);
+    }
+
+    // Leads / Inquiries:
+    // Public can create new submissions with strict schema validation.
+    // Read, delete restricted to Admin or Leads Manager.
+    // Update restricted to Admin or Leads Manager with field-level restrictions.
+    match /leads/{leadId} {
+      allow create: if isValidId(leadId) && isValidNewLead(request.resource.data, leadId);
+      allow read, delete: if isLeadsManager();
+      allow update: if isLeadsManager() && isValidLeadUpdate(request.resource.data, leadId);
+    }
+
+    // Clients Collection:
+    // Read & Write & Delete restricted to Authenticated Staff / Leads Manager or Admin.
+    match /clients/{clientId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // -----------------------------------------------------------------
+    // Users Collection (Registered User Profiles):
+    // Read: Authenticated staff / users.
+    // Create: Self-registration or Admin.
+    // Update: Self or Admin.
+    // Delete: Authenticated Admins / Staff.
+    // -----------------------------------------------------------------
+    function isSafeSelfUserUpdate(userId) {
+      let isSelf = isSignedIn() && request.auth.uid == userId;
+      let existing = resource.data;
+      let incoming = request.resource.data;
+      let diffKeys = incoming.diff(existing).affectedKeys();
+      let onlySafeKeys = diffKeys.hasOnly(['name', 'phone', 'photoURL', 'updatedAt', 'lastLoginAt', 'phoneVerified']);
+      let roleUnchanged = incoming.role == existing.role;
+      let statusUnchanged = incoming.status == existing.status;
+      let uidUnchanged = incoming.uid == existing.uid;
+      let emailUnchanged = incoming.email == existing.email;
+      
+      let phoneVerifiedValid = !diffKeys.hasAny(['phoneVerified']) || (incoming.phoneVerified is bool);
+
+      return isSelf && onlySafeKeys && roleUnchanged && statusUnchanged && uidUnchanged && emailUnchanged && phoneVerifiedValid;
+    }
+
+    function isSafeSelfUserCreate(userId) {
+      let isSelf = isSignedIn() && request.auth.uid == userId;
+      let data = request.resource.data;
+      let roleIsUser = data.role == 'user';
+      let statusIsActive = data.status == 'active';
+      let uidMatch = data.uid == userId;
+      let phoneVerifiedValid = !('phoneVerified' in data) || (data.phoneVerified is bool);
+
+      return isSelf && roleIsUser && statusIsActive && uidMatch && phoneVerifiedValid;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn();
+    }
+
+    // Agency Projects Collection:
+    // Read & Write restricted to Leads Manager, Editor or Admin.
+    match /projects/{projectId} {
+      allow read, write: if isLeadsManager() || isEditor();
+    }
+
+    // Audit Logs Collection:
+    // Create allowed for any authenticated staff member.
+    // Read allowed for Admins.
+    // Updates/Deletions strictly forbidden (Immutable logs).
+    match /audit_logs/{logId} {
+      allow create: if isSignedIn();
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

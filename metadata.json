@@ -1,0 +1,6 @@
+{
+  "name": "LAUNCH",
+  "description": "All your online business services in one place. Digital agency offering Graphic Design, Video Editing, AI Solutions, Programming, Media Buying, and Consultation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

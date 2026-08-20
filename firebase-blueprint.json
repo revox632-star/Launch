@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "Service": {
+      "title": "Service",
+      "description": "Digital agency service offering",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "iconName": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "title", "category", "description"]
+    },
+    "PortfolioItem": {
+      "title": "PortfolioItem",
+      "description": "Work showcase portfolio item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 100 },
+        "client": { "type": "string", "maxLength": 150 },
+        "image": { "type": "string", "maxLength": 500 },
+        "metrics": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "tags": { "type": "array", "maxLength": 10 },
+        "deliverables": { "type": "array", "maxLength": 10 }
+      },
+      "required": ["id", "title", "category", "client", "image", "metrics", "description"]
+    },
+    "ReviewItem": {
+      "title": "ReviewItem",
+      "description": "Customer feedback review",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 100 },
+        "company": { "type": "string", "maxLength": 100 },
+        "avatar": { "type": "string", "maxLength": 500 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "serviceUsed": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["id", "name", "role", "company", "rating", "comment"]
+    },
+    "PartnerItem": {
+      "title": "PartnerItem",
+      "description": "Agency partner or client logo item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "tier": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "name", "tier"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Internal team member and permissions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "emailOrUser": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["admin", "editor", "leads_manager", "viewer"] },
+        "permissions": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "inactive"] }
+      },
+      "required": ["id", "name", "emailOrUser", "role", "status"]
+    },
+    "LeadSubmission": {
+      "title": "LeadSubmission",
+      "description": "Lead form submission or consultation booking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["project_request", "consultation_booking"] },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "company": { "type": "string", "maxLength": 150 },
+        "services": { "type": "array" },
+        "businessGoal": { "type": "string", "maxLength": 200 },
+        "timeline": { "type": "string", "maxLength": 100 },
+        "topic": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 50 },
+        "timeSlot": { "type": "string", "maxLength": 50 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["new", "contacted", "proposal", "in_progress", "completed", "cancelled"] }
+      },
+      "required": ["id", "type", "name", "email", "phone", "status"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Converted agency client record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "company": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["active", "inactive", "vip", "lead_converted"] },
+        "services": { "type": "array" }
+      },
+      "required": ["id", "name", "email", "phone", "status"]
+    },
+    "AgencyProject": {
+      "title": "AgencyProject",
+      "description": "Client project record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "projectName": { "type": "string", "maxLength": 200 },
+        "clientName": { "type": "string", "maxLength": 150 },
+        "service": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["planning", "in_progress", "review", "completed", "cancelled"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "progress": { "type": "number" }
+      },
+      "required": ["id", "projectName", "clientName", "service", "status", "priority", "progress"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "System activity audit log record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 150 },
+        "action": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "userEmail", "action", "details", "category"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile with phone verification status and role",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "phoneVerified": { "type": "boolean" },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "provider": { "type": "string", "enum": ["password", "google", "phone"] },
+        "role": { "type": "string", "enum": ["user", "admin", "editor", "leads_manager"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] }
+      },
+      "required": ["uid", "name", "email", "role", "status"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global website configuration settings",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string", "maxLength": 300 },
+        "heroHighlight": { "type": "string", "maxLength": 300 },
+        "heroSubtitle": { "type": "string", "maxLength": 500 },
+        "whyUsHeadline": { "type": "string", "maxLength": 300 },
+        "whyUsDescription": { "type": "string", "maxLength": 1000 },
+        "contactEmail": { "type": "string", "maxLength": 150 },
+        "contactPhone": { "type": "string", "maxLength": 50 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "tiktokUrl": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "whatsappUrl": { "type": "string", "maxLength": 300 },
+        "telegramUrl": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["heroTitle", "heroSubtitle", "contactEmail", "contactPhone"]
+    }
+  },
+  "firestore": {
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Services list"
+    },
+    "/showcase/{showcaseId}": {
+      "schema": { "$ref": "#/entities/PortfolioItem" },
+      "description": "Portfolio items showcase"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ReviewItem" },
+      "description": "Reviews and feedback"
+    },
+    "/partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerItem" },
+      "description": "Partners list"
+    },
+    "/team_members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Admin team members"
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/LeadSubmission" },
+      "description": "Lead submissions and consultation requests"
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Agency clients directory"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AgencyProject" },
+      "description": "Agency client projects"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles with phone verification status and role"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable system activity logs"
+    },
+    "/settings/general": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site settings"
+    }
+  }
+}
